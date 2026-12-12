@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { name as packageName } from '../package.json'
 import { getElectronPath } from './electron'
 
 const require = createRequire(import.meta.url)
@@ -53,7 +54,7 @@ export class BytecodeCompiler {
     delete env.ELECTRON_RUN_AS_NODE
     this.stderr = ''
     const compilerPath = path.join(
-      path.dirname(require.resolve('electron-vite/package.json')),
+      path.dirname(require.resolve(`${packageName}/package.json`)),
       'bin',
       'electron-bytecode-main.cjs'
     )
