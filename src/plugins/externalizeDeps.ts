@@ -1,4 +1,5 @@
-import { type Plugin, mergeConfig } from 'vite'
+import type { Plugin } from 'vite'
+import { mergeExternal } from './external'
 import { loadPackageData } from '../utils'
 
 export interface ExternalOptions {
@@ -26,22 +27,21 @@ export function externalizeDepsPlugin(options: ExternalOptions = {}): Plugin | n
   }
 
   deps = [...new Set(deps)]
+  const patterns: (string | RegExp)[] = [...deps]
+  if (deps.length) {
+    // Package names are literals, e.g. "foo.bar" must not match "fooxbar/sub".
+    const names = deps.map(dep => dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    patterns.push(new RegExp(`^(?:${names.join('|')})/.+`))
+  }
 
   return {
     name: 'vite:externalize-deps',
     enforce: 'pre',
     config(config): void {
-      const defaultConfig = {
-        build: {
-          rolldownOptions: {
-            external: deps.length > 0 ? [...deps, new RegExp(`^(${deps.join('|')})/.+`)] : []
-          }
-        }
-      }
-      const buildConfig = mergeConfig(defaultConfig.build, config.build || {})
-      config.build = buildConfig
-
-      config.build.rollupOptions = config.build.rolldownOptions
+      const build = (config.build ??= {})
+      const options = (build.rolldownOptions ??= build.rollupOptions ?? {})
+      options.external = mergeExternal(patterns, options.external)
+      build.rollupOptions = options
     }
   }
 }

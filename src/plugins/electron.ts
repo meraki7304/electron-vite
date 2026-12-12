@@ -5,6 +5,9 @@ import colors from 'picocolors'
 import { type Plugin, type UserConfig, mergeConfig, normalizePath } from 'vite'
 import { getElectronNodeTarget, getElectronChromeTarget, supportESM } from '../electron'
 import { loadPackageData, resolveBuildOutputs } from '../utils'
+import { mergeExternal } from './external'
+
+const nodeExternals = ['electron', /^electron\/.+/, ...builtinModules.flatMap(m => [m, `node:${m}`])]
 
 export interface ElectronPluginOptions {
   root?: string
@@ -58,7 +61,6 @@ export function electronMainConfigPresetPlugin(options?: ElectronPluginOptions):
           target: nodeTarget,
           assetsDir: 'chunks',
           rolldownOptions: {
-            external: ['electron', /^electron\/.+/, ...builtinModules.flatMap(m => [m, `node:${m}`])],
             output: {}
           },
           reportCompressedSize: false,
@@ -88,6 +90,10 @@ export function electronMainConfigPresetPlugin(options?: ElectronPluginOptions):
       )
 
       const buildConfig = mergeConfig(defaultConfig.build, build)
+      buildConfig.rolldownOptions.external = mergeExternal(
+        nodeExternals,
+        rolldownOptions.external ?? build.rollupOptions?.external
+      )
       config.build = buildConfig
 
       config.define = config.define || {}
@@ -188,7 +194,6 @@ export function electronPreloadConfigPresetPlugin(options?: ElectronPluginOption
           target: nodeTarget,
           assetsDir: 'chunks',
           rolldownOptions: {
-            external: ['electron', /^electron\/.+/, ...builtinModules.flatMap(m => [m, `node:${m}`])],
             output: {}
           },
           reportCompressedSize: false,
@@ -218,6 +223,10 @@ export function electronPreloadConfigPresetPlugin(options?: ElectronPluginOption
       )
 
       const buildConfig = mergeConfig(defaultConfig.build, build)
+      buildConfig.rolldownOptions.external = mergeExternal(
+        nodeExternals,
+        rolldownOptions.external ?? build.rollupOptions?.external
+      )
       config.build = buildConfig
 
       const outputs = resolveBuildOutputs(config.build.rolldownOptions!.output, config.build.lib)
