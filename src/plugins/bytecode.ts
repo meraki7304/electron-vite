@@ -22,9 +22,7 @@ function getBytecodeCompiler(plugins: readonly Plugin[]): BytecodeCompiler | und
 // Keep our metadata separate from the private V8 cache header.
 async function compileToBytecode(compiler: BytecodeCompiler, target: BytecodeTarget, code: string): Promise<Buffer> {
   const id = randomBytes(16)
-  // Reserve enough source space for an untruncated, per-artifact placeholder identity.
-  const source = code + '\n/*' + id.toString('hex') + '*/'
-  const result = await compiler.compile(target, source)
+  const result = await compiler.compile(target, code, id.toString('hex'))
   const header = Buffer.alloc(28)
   header.write('EVBC0001', 0, 'ascii')
   header.writeUInt32LE(result.sourceLength, 8)

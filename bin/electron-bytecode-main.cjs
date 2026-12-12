@@ -77,13 +77,13 @@ function createRenderer() {
 
 const initialized = app.whenReady().then(() => true)
 parentRPC.register('ready', () => initialized)
-parentRPC.register('compile', async (target, code) => {
+parentRPC.register('compile', async (target, code, id) => {
   await initialized
-  if (target === 'main') return compile(code)
+  if (target === 'main') return compile(code, id)
   if (target === 'preload') {
     rendererStarting ||= createRenderer()
     await rendererStarting
-    return rendererRPC.request('compile', code)
+    return rendererRPC.request('compile', code, id)
   }
   throw new Error(`Invalid bytecode target: ${target}`)
 })

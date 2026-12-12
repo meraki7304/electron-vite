@@ -108,8 +108,8 @@ export class BytecodeCompiler {
     }
   }
 
-  compile(target: BytecodeTarget, code: string): Promise<BytecodeCompileResult> {
-    return this.request<BytecodeCompileResult>('compile', target, code)
+  compile(target: BytecodeTarget, code: string, id: string): Promise<BytecodeCompileResult> {
+    return this.request<BytecodeCompileResult>('compile', target, code, id)
   }
 
   async request<T = unknown>(cmd: string, ...args: unknown[]): Promise<T> {
