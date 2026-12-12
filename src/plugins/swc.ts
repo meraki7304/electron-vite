@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import type { SourceMap } from 'rollup'
-import type { TransformConfig, Output as TransformResult, JscConfig } from '@swc/core'
+import type { TransformConfig, Output as TransformResult, JscConfig } from '@swc/types'
 import type { Plugin, UserConfig, FilterPattern } from 'vite'
 import { createFilter } from 'vite'
 
