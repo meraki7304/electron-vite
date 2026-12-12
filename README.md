@@ -25,6 +25,8 @@
 <br />
 <br />
 
+[Source-free bytecode compatibility](docs/bytecode-compatibility.md)
+
 ## Features
 
 - ⚡️ [Vite](https://vitejs.dev) powered and use the same way.
