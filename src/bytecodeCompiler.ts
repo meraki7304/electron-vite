@@ -1,14 +1,27 @@
 import { type ChildProcess, spawn } from 'node:child_process'
+import fs from 'node:fs'
 import path from 'node:path'
-import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { getElectronPath } from './electron'
 
-const require = createRequire(import.meta.url)
 const RPC_TIMEOUT = 30_000
 const SHUTDOWN_TIMEOUT = 3_000
 
+function resolveCompilerMainPath(): string {
+  let dir = path.dirname(fileURLToPath(import.meta.url))
+  for (let i = 0; i < 4; i++) {
+    const candidate = path.join(dir, 'bin', 'electron-bytecode-main.cjs')
+    if (fs.existsSync(candidate)) return candidate
+    const parent = path.dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  throw new Error('Could not locate bin/electron-bytecode-main.cjs')
+}
+
 export type BytecodeCompileResult = {
   sourceLength: number
+  flagHashOffset: number
   /** Base64-encoded V8 cachedData; decode with Buffer.from(cachedData, 'base64'). */
   cachedData: string
 }
@@ -52,12 +65,12 @@ export class BytecodeCompiler {
     const env: NodeJS.ProcessEnv = { ...process.env, ELECTRON_VITE_RPC: 'true' }
     delete env.ELECTRON_RUN_AS_NODE
     this.stderr = ''
-    const compilerPath = path.join(
-      path.dirname(require.resolve('electron-vite/package.json')),
-      'bin',
-      'electron-bytecode-main.cjs'
-    )
-    const ps = spawn(getElectronPath(), [compilerPath], {
+    const compilerPath = resolveCompilerMainPath()
+    const args =
+      process.platform === 'linux'
+        ? ['--no-sandbox', '--ozone-platform=headless', '--disable-gpu', compilerPath]
+        : [compilerPath]
+    const ps = spawn(getElectronPath(), args, {
       stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
       windowsHide: true,
       env
@@ -107,8 +120,8 @@ export class BytecodeCompiler {
     }
   }
 
-  compile(target: BytecodeTarget, code: string): Promise<BytecodeCompileResult> {
-    return this.request<BytecodeCompileResult>('compile', target, code)
+  compile(target: BytecodeTarget, code: string, tag: string): Promise<BytecodeCompileResult> {
+    return this.request<BytecodeCompileResult>('compile', target, code, tag)
   }
 
   async request<T = unknown>(cmd: string, ...args: unknown[]): Promise<T> {

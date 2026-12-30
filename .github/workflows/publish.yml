@@ -1,0 +1,70 @@
+name: Publish Package
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      package_name:
+        description: Optional package name override before publish (e.g. @scope/electron-vite)
+        required: false
+        type: string
+        default: ''
+      registry_url:
+        description: npm registry URL
+        required: false
+        type: string
+        default: 'https://registry.npmjs.org'
+      tag:
+        description: npm dist-tag
+        required: false
+        type: string
+        default: 'latest'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          registry-url: ${{ inputs.registry_url || 'https://registry.npmjs.org' }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Override package name (optional)
+        if: ${{ inputs.package_name != '' }}
+        env:
+          PACKAGE_NAME: ${{ inputs.package_name }}
+        run: |
+          node -e '
+            const fs = require("node:fs")
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"))
+            const name = process.env.PACKAGE_NAME.trim()
+            pkg.name = name
+            if (name.startsWith("@")) {
+              pkg.publishConfig = { ...pkg.publishConfig, access: "public" }
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n")
+          '
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DIST_TAG: ${{ inputs.tag || 'latest' }}
+        run: npm publish --access public --tag "$DIST_TAG"

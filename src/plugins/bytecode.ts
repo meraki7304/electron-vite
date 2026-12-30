@@ -18,17 +18,19 @@ function getBytecodeCompiler(plugins: readonly Plugin[]): BytecodeCompiler | und
   return (plugin?.api as { compiler?: BytecodeCompiler } | undefined)?.compiler
 }
 
-// Versioned envelope: magic/version (8), UTF-16 source length (4), module ID (16), V8 cache.
+// Versioned envelope: magic/version (8), UTF-16 source length (4), V8 flag hash offset (4), module ID (16), V8 cache.
 // Keep our metadata separate from the private V8 cache header.
 async function compileToBytecode(compiler: BytecodeCompiler, target: BytecodeTarget, code: string): Promise<Buffer> {
   const id = randomBytes(16)
+  const tag = '/*' + id.toString('hex') + '*/'
   // Reserve enough source space for an untruncated, per-artifact placeholder identity.
-  const source = code + '\n/*' + id.toString('hex') + '*/'
-  const result = await compiler.compile(target, source)
-  const header = Buffer.alloc(28)
-  header.write('EVBC0001', 0, 'ascii')
+  const source = code + '\n' + tag
+  const result = await compiler.compile(target, source, tag)
+  const header = Buffer.alloc(32)
+  header.write('EVBC0002', 0, 'ascii')
   header.writeUInt32LE(result.sourceLength, 8)
-  id.copy(header, 12)
+  header.writeUInt32LE(result.flagHashOffset >>> 0, 12)
+  id.copy(header, 16)
   return Buffer.concat([header, Buffer.from(result.cachedData, 'base64')])
 }
 
@@ -42,20 +44,29 @@ const bytecodeModuleLoaderCode = [
   'v8.setFlagsFromString("--no-lazy");',
   'v8.setFlagsFromString("--no-flush-bytecode");',
   'const params = ["exports", "require", "module", "__filename", "__dirname"];',
+  'let runtimeFlagCache;',
   'Module._extensions[".jsc"] = Module._extensions[".cjsc"] = function (module, filename) {',
   '  const data = fs.readFileSync(filename);',
-  '  if (data.length <= 28 || data.toString("ascii", 0, 8) !== "EVBC0001") {',
+  '  if (data.length <= 32 || data.toString("ascii", 0, 8) !== "EVBC0002") {',
   '    throw new Error("Invalid electron-vite bytecode format; rebuild the application: " + filename);',
   '  }',
   '  const length = data.readUInt32LE(8);',
-  '  const tag = "/*" + data.subarray(12, 28).toString("hex") + "*/";',
+  '  const flagHashOffset = data.readUInt32LE(12);',
+  '  const tag = "/*" + data.subarray(16, 32).toString("hex") + "*/";',
   '  if (length < tag.length || length > 0x1fffffff) {',
   '    throw new Error("Invalid bytecode source length: " + filename);',
   '  }',
   '  const placeholder = tag + " ".repeat(length - tag.length);',
+  '  const cachedData = data.subarray(32);',
+  '  if (flagHashOffset > 0 && flagHashOffset + 4 <= cachedData.length) {',
+  '    runtimeFlagCache ||= vm.compileFunction("", params, { filename: "electron-vite-runtime-flags.cjs", produceCachedData: true }).cachedData;',
+  '    if (flagHashOffset + 4 <= runtimeFlagCache.length) {',
+  '      runtimeFlagCache.copy(cachedData, flagHashOffset, flagHashOffset, flagHashOffset + 4);',
+  '    }',
+  '  }',
   '  const compiledWrapper = vm.compileFunction(placeholder, params, {',
   '    filename,',
-  '    cachedData: data.subarray(28)',
+  '    cachedData',
   '  });',
   '  if (compiledWrapper.cachedDataRejected) {',
   '    throw new Error("Invalid or incompatible cached data (cachedDataRejected): " + filename);',

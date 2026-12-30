@@ -69,6 +69,8 @@ export function getElectronNodeTarget(): string {
   const electronVer = getElectronMajorVer()
 
   const nodeVer = {
+    '46': '26.15',
+    '45': '24.22',
     '44': '24.18',
     '43': '24.17',
     '42': '24.15',
@@ -105,6 +107,8 @@ export function getElectronChromeTarget(): string {
   const electronVer = getElectronMajorVer()
 
   const chromeVer = {
+    '46': '160',
+    '45': '156',
     '44': '152',
     '43': '150',
     '42': '148',
